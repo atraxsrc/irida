@@ -2,13 +2,12 @@ mod common;
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 use common::{TestEnv, fixture_text, palette};
 use irida_core::export::{ExportReport, ExportRequest, ExportStatus, export};
 use irida_core::export_docs::{
     README_BEGIN, README_END, SHOWCASE_BEGIN, SHOWCASE_END, readme_block, readme_names,
-    readme_skeleton, showcase_block,
+    readme_skeleton, rice_toml, showcase_block,
 };
 use irida_core::palette::Palette;
 use irida_core::role::Role;
@@ -182,73 +181,27 @@ fn showcase_rows() {
     );
 }
 
-/// The fixture `switch.sh` with exactly the four changes Irida's version makes.
-fn changed_switch(fixture: &str) -> String {
-    let changes = [
-        (
-            "# Terminal tools; bat and starship only exist in some repos\nfor tool in fastfetch lsd bat starship; do\n",
-            "# Terminal tools and the other install scripts; each runs only when its folder is here\nfor tool in fastfetch lsd bat starship cava ghostty delta fish eza kitty alacritty foot helix tmux zellij yazi wezterm lazygit gtk qt discord; do\n",
-        ),
-        (
-            "# Updater banner\nln -sfn \"$R/scripts/update_system.sh\" \"$HOME/update_system.sh\"\necho \"  ~/update_system.sh -> $NAME\"\n\n",
-            "",
-        ),
-        (
-            "    if [ -x \"$tool/install.sh\" ]; then \"./$tool/install.sh\" | sed \"/^$/d; s/^/  $tool: /\"; fi\n",
-            "    if [ -x \"$tool/install.sh\" ]; then\n        \"./$tool/install.sh\" | sed \"/^$/d; s/^/  $tool: /\" || echo \"  $tool: install.sh failed, see above\"\n    fi\n",
-        ),
-        (
-            "./claude-desktop/install.sh | sed '/^$/d; s/^/  claude-desktop: /'\nclaude_theme=\"$(basename \"$(ls claude-desktop/*.jsonc | head -n1)\" .jsonc)\"\n",
-            "./claude-desktop/install.sh | sed '/^$/d; s/^/  claude-desktop: /' || echo \"  claude-desktop: skipped (see above)\"\nclaude_theme=\"$(basename \"$(ls claude-desktop/*.jsonc 2>/dev/null | head -n1)\" .jsonc)\"\n",
-        ),
-    ];
-    let mut out = fixture.to_string();
-    for (from, to) in changes {
-        assert_eq!(out.matches(from).count(), 1, "{from}");
-        out = out.replace(from, to);
-    }
-    out
-}
-
 #[test]
-fn switch_sh() {
+fn rice_toml_settings() {
     let env = TestEnv::new();
     let parent = env.tmp.path().join("out");
-    for slug in ["ember", "emberday"] {
-        let report = run(&env, &palette(slug), None, &parent);
-        let path = report.repo.join("scripts/switch.sh");
-        let got = fs::read_to_string(&path).unwrap();
-        let want = changed_switch(&fixture_text(&format!(
-            "rices/cosmic-{slug}-theme/scripts/switch.sh"
-        )));
-        assert_eq!(got, want, "{slug}");
-        assert_eq!(
-            status(&report, "scripts/switch.sh"),
-            [&ExportStatus::Created]
-        );
-        let syntax = Command::new("/bin/bash")
-            .arg("-n")
-            .arg(&path)
-            .status()
-            .unwrap();
-        assert!(syntax.success(), "{slug}");
-    }
+    let report = run(&env, &palette("ember"), None, &parent);
+    assert_eq!(
+        fs::read_to_string(report.repo.join("rice.toml")).unwrap(),
+        "name = \"Ember\"\nmode = \"dark\"\ntheme = \"Ember.ron\"\npair = \"emberday\"\nterminal = \"Ember-term.ron\"\nbtop = \"Ember\"\n"
+    );
+    assert_eq!(status(&report, "rice.toml"), [&ExportStatus::Created]);
+    assert!(!report.repo.join("scripts/switch.sh").exists());
 
     let mut copper = palette("ember");
     copper.name = "Copper Tide".into();
     copper.slug = "coppertide".into();
-    let report = run(&env, &copper, None, &parent);
-    let text = fs::read_to_string(report.repo.join("scripts/switch.sh")).unwrap();
-    assert!(
-        text.contains("\nNAME=\"Copper Tide\"                  # shown in messages\n"),
-        "{text}"
+    copper.pair = None;
+    assert_eq!(
+        rice_toml(&copper),
+        "name = \"Copper Tide\"\nmode = \"dark\"\ntheme = \"CopperTide.ron\"\nterminal = \"CopperTide-term.ron\"\nbtop = \"CopperTide\"\n"
     );
-    let rices = text
-        .lines()
-        .find(|l| l.starts_with("RICES="))
-        .expect("RICES line");
-    assert!(rices.ends_with(" coppertide\""), "{rices}");
-    assert!(text.contains("\nRON=\"CopperTide.ron\" "), "{text}");
+    assert!(rice_toml(&palette("emberday")).contains("\nmode = \"light\"\n"));
 }
 
 #[test]
@@ -289,7 +242,7 @@ fn docs_in_export() {
         readme.contains(&format!("\n\n{README_BEGIN}\n\n{block}\n{README_END}\n\n")),
         "{readme}"
     );
-    assert!(readme.contains("./scripts/switch.sh"), "{readme}");
+    assert!(readme.contains("`themebox switch ember`"), "{readme}");
     assert!(readme.contains("## License"), "{readme}");
     let showcase = fs::read_to_string(repo.join("docs/showcase.md")).unwrap();
     assert!(
@@ -308,7 +261,7 @@ fn docs_in_export() {
     }
 
     let again = run(&env, &ember, Some(&emberday), &parent);
-    for rel in ["README.md", "docs/showcase.md", "scripts/switch.sh"] {
+    for rel in ["README.md", "docs/showcase.md", "rice.toml"] {
         assert_eq!(status(&again, rel), [&ExportStatus::Unchanged], "{rel}");
     }
 

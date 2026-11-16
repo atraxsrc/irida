@@ -1,4 +1,4 @@
-//! The README, showcase and `switch.sh` of an exported rice repo.
+//! The README, showcase and `rice.toml` of an exported rice repo.
 
 use std::collections::BTreeMap;
 
@@ -11,10 +11,6 @@ pub const README_BEGIN: &str = "<!-- >>> irida palette >>> -->";
 pub const README_END: &str = "<!-- <<< irida palette <<< -->";
 pub const SHOWCASE_BEGIN: &str = "<!-- >>> irida contrast >>> -->";
 pub const SHOWCASE_END: &str = "<!-- <<< irida contrast <<< -->";
-
-/// Every rice's slug, for the LazyVim specs `switch.sh` parks.
-const RICES: &str =
-    "darkgold whitegold tokyonight tokyoday ember emberday monochrome noir dossier harbordark";
 
 pub(crate) fn capitalised(role: Role) -> String {
     let s = role.as_str();
@@ -323,7 +319,8 @@ pub fn readme_skeleton(p: &Palette, block: &str) -> String {
          \n\
          ## Setup\n\
          \n\
-         Make {name} the active rice with `./scripts/switch.sh`, or set it up file by file:\n\
+         Make {name} the active rice with `themebox switch {slug}` \
+         ([themebox](https://github.com/atraxsrc/themebox) reads `rice.toml`), or set it up file by file:\n\
          \n\
          - `./cosmic/install.sh` copies the baseline COSMIC settings in `cosmic/config/`\n\
          - Settings, Desktop, Appearance, {slot}: import `cosmic/{stem}.ron`\n\
@@ -335,6 +332,7 @@ pub fn readme_skeleton(p: &Palette, block: &str) -> String {
          \n\
          See [LICENSE](LICENSE).\n",
         name = p.name,
+        slug = p.slug,
         block = marked(README_BEGIN, block, README_END),
     )
 }
@@ -350,37 +348,18 @@ pub fn showcase_skeleton(p: &Palette, pair: Option<&Palette>, block: &str) -> St
     )
 }
 
-/// The settings block at the top of `switch.sh`.
-pub fn switch_settings(p: &Palette) -> String {
+/// The repo's `rice.toml`, the settings themebox reads to switch to this rice.
+pub fn rice_toml(p: &Palette) -> String {
     let stem = p.stem();
-    [
-        (format!("NAME=\"{}\"", p.name), "shown in messages"),
-        (
-            format!("SLUG=\"{}\"", p.slug),
-            "zsh/<slug>.zsh, nvim/lua/plugins/<slug>.lua",
-        ),
-        (
-            format!("MODE=\"{}\"", p.mode),
-            "the COSMIC half this rice fills: dark or light",
-        ),
-        (format!("RON=\"{stem}.ron\""), "desktop theme in cosmic/"),
-        (
-            format!("TERM_RON=\"{stem}-term.ron\""),
-            "terminal scheme in cosmic-term/",
-        ),
-        (format!("BTOP=\"{stem}\""), "btop/<name>.theme"),
-    ]
-    .iter()
-    .map(|(a, comment)| format!("{a:<35} # {comment}"))
-    .collect::<Vec<_>>()
-    .join("\n")
-}
-
-/// The `RICES` list of `switch.sh`, with `slug` added when it is missing.
-pub fn rices_list(slug: &str) -> String {
-    if RICES.split(' ').any(|r| r == slug) {
-        RICES.to_string()
-    } else {
-        format!("{RICES} {slug}")
+    let mut out = format!(
+        "name = \"{}\"\nmode = \"{}\"\ntheme = \"{stem}.ron\"\n",
+        p.name, p.mode
+    );
+    if let Some(pair) = &p.pair {
+        out.push_str(&format!("pair = \"{pair}\"\n"));
     }
+    out.push_str(&format!(
+        "terminal = \"{stem}-term.ron\"\nbtop = \"{stem}\"\n"
+    ));
+    out
 }

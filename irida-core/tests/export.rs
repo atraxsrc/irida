@@ -455,17 +455,17 @@ fn symlinked_folder_cannot_overwrite() {
     put_target(
         &env,
         "mine",
-        &rice_target("mine", &["here/README.md", "s2/switch.sh"]),
+        &rice_target("mine", &["here/README.md", "c2/install.sh"]),
         &[("t.tmpl", "from user target\n")],
     );
     let repo = env.tmp.path().join("cosmic-ember-theme");
-    fs::create_dir_all(repo.join("scripts")).unwrap();
+    fs::create_dir_all(repo.join("cosmic")).unwrap();
     fs::write(repo.join("README.md"), "# My hand-written README\n").unwrap();
     symlink(".", repo.join("here")).unwrap();
-    symlink("scripts", repo.join("s2")).unwrap();
+    symlink("cosmic", repo.join("c2")).unwrap();
 
     let report = run(&env, &palette("ember"), &repo).unwrap();
-    for rel in ["here/README.md", "s2/switch.sh"] {
+    for rel in ["here/README.md", "c2/install.sh"] {
         assert_eq!(
             status(&report, rel),
             [&ExportStatus::Skipped("already written by irida".into())],
@@ -477,7 +477,7 @@ fn symlinked_folder_cannot_overwrite() {
         "# My hand-written README\n"
     );
     assert_ne!(
-        fs::read_to_string(repo.join("scripts/switch.sh")).unwrap(),
+        fs::read_to_string(repo.join("cosmic/install.sh")).unwrap(),
         "from user target\n"
     );
 }

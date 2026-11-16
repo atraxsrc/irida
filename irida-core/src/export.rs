@@ -436,7 +436,7 @@ fn plan_export(dirs: &Dirs, repo: &Path, req: &ExportRequest) -> Result<Plan, Ex
         )?;
     }
     plan_assets(&mut plan, &renderer)?;
-    plan_docs(&mut plan, repo, req, &renderer)?;
+    plan_docs(&mut plan, repo, req)?;
     for lt in &loaded {
         if let Ok(target) = &lt.result
             && target.source != Source::Builtin
@@ -497,13 +497,8 @@ fn plan_marked(
     Ok(())
 }
 
-/// The README, showcase and `scripts/switch.sh`.
-fn plan_docs(
-    plan: &mut Plan,
-    repo: &Path,
-    req: &ExportRequest,
-    renderer: &Renderer,
-) -> Result<(), ExportError> {
+/// The README, showcase and `rice.toml`.
+fn plan_docs(plan: &mut Plan, repo: &Path, req: &ExportRequest) -> Result<(), ExportError> {
     let p = req.palette;
     let readme = export_docs::readme_block(p, req.pair);
     plan_marked(
@@ -541,26 +536,12 @@ fn plan_docs(
         );
     }
 
-    let template = "scripts/switch.sh.tmpl";
-    let contents = renderer
-        .render_with(
-            template,
-            rice_asset(template),
-            &[
-                ("settings", export_docs::switch_settings(p)),
-                ("rices", export_docs::rices_list(&p.slug)),
-            ],
-        )
-        .map_err(|e| ExportError::Render {
-            target: IRIDA.into(),
-            message: e.to_string(),
-        })?;
     plan.add(
         IRIDA,
         Planned {
-            path: "scripts/switch.sh".into(),
-            contents,
-            executable: true,
+            path: "rice.toml".into(),
+            contents: export_docs::rice_toml(p),
+            executable: false,
             create_only: false,
         },
     );
