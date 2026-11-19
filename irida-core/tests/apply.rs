@@ -682,8 +682,15 @@ fn signal_needs_a_binary() {
     let ember = palette("ember");
     // A process with a name nothing else uses, started by this test.
     let bin = env.tmp.path().join("iridanobin");
-    fs::copy("/bin/sleep", &bin).unwrap();
-    let mut child = std::process::Command::new(&bin).arg("30").spawn().unwrap();
+    // A script, not a copy of /bin/sleep: that can be a multi-call binary (uutils coreutils,
+    // as on Pop!_OS 26.04) that refuses to run under another name. The script's process is
+    // named after the script and waits on its stdin, so it starts no child of its own.
+    fs::write(&bin, "#!/bin/sh\nread -r _\n").unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut child = std::process::Command::new(&bin)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
     put_target(
         &env,
         "g",

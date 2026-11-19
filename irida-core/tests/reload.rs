@@ -4,23 +4,28 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use irida_core::reload::{ReloadStatus, parse_version, reload};
 use irida_core::target::{MinVersion, Reload, SignalReload};
 
-/// A spawned copy of `sleep` that is always killed and reaped on drop.
+/// A spawned process named `name` that is always killed and reaped on drop.
 struct Spawned {
     child: Child,
     _dir: tempfile::TempDir,
 }
 
 impl Spawned {
+    /// A script, not a copy of /bin/sleep: that can be a multi-call binary (uutils
+    /// coreutils, as on Pop!_OS 26.04) that refuses to run under another name. The
+    /// script's process is named after the script and waits on its stdin, so it starts
+    /// no child of its own.
     fn new(name: &str) -> Spawned {
         let dir = tempfile::TempDir::new().unwrap();
         let exe = dir.path().join(name);
-        fs::copy("/bin/sleep", &exe).unwrap();
+        fs::write(&exe, "#!/bin/sh\nread -r _\n").unwrap();
+        fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
         let child = spawn_retrying(&exe);
         // Wait until the kernel reports the new name.
         let start = Instant::now();
@@ -35,12 +40,13 @@ impl Spawned {
     }
 }
 
-/// Spawn `exe 30`, retrying while the copy is "Text file busy": a sibling test
-/// thread can fork while our write handle is open, so the child briefly holds it.
+/// Spawn `exe` with its stdin held open, retrying while the script is "Text file
+/// busy": a sibling test thread can fork while our write handle is open, so the
+/// child briefly holds it.
 fn spawn_retrying(exe: &Path) -> Child {
     let mut tries = 0;
     loop {
-        match Command::new(exe).arg("30").spawn() {
+        match Command::new(exe).stdin(Stdio::piped()).spawn() {
             Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 50 => {
                 tries += 1;
                 std::thread::sleep(Duration::from_millis(20));
