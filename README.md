@@ -7,7 +7,7 @@
 Design a colour palette and apply it to COSMIC and the apps around it.
 
 ![COSMIC](https://img.shields.io/badge/COSMIC-native_app-2c71ea?style=for-the-badge)
-![Pop!_OS](https://img.shields.io/badge/Pop!_OS-24.04_LTS-21b1b1?style=for-the-badge&logo=popos&logoColor=white)
+![Pop!_OS](https://img.shields.io/badge/Pop!_OS-26.04_LTS-21b1b1?style=for-the-badge&logo=popos&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-1.93+-ef282d?style=for-the-badge&logo=rust&logoColor=white)
 ![Version](https://img.shields.io/badge/Version-0.4.0-8f42d0?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-42b75c?style=for-the-badge)

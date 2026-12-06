@@ -1,7 +1,7 @@
 # Contributing to Irida
 
 Bug reports, fixes and new apps are all welcome. Irida is tested on Pop!_OS
-24.04 with COSMIC, so reports from other distributions help a lot.
+26.04 with COSMIC, so reports from other distributions help a lot.
 
 ## Reporting a bug
 
